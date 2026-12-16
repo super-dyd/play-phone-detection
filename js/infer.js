@@ -30,20 +30,39 @@ const Infer = (() => {
     ]);
   }
 
-  async function load() {
+  function initOrtEnv() {
     if (!window.ort) throw new Error('onnxruntime-web 未加载（检查网络/CDN）');
     ort.env.wasm.numThreads = 1;
-    // 用国内更易访问的 npmmirror 镜像（原 jsdelivr 在国内常超时）
     ort.env.wasm.wasmPaths = 'https://registry.npmmirror.com/onnxruntime-web/1.19.2/files/dist/';
+  }
+
+  // 只加载检测模型（首屏用，体积更小、手机更容易加载成功）
+  async function loadDetect() {
+    initOrtEnv();
     const opts = { executionProviders: ['wasm'] };
     detSession = await withTimeout(
-      ort.InferenceSession.create('models/phone.onnx', opts), 45000,
+      ort.InferenceSession.create('models/phone.onnx', opts), 120000,
       '加载 phone.onnx 超时：请确认 models/phone.onnx 存在、且网络能访问 wasm 镜像');
-    poseSession = await withTimeout(
-      ort.InferenceSession.create('models/pose.onnx', opts), 45000,
-      '加载 pose.onnx 超时：请确认 models/pose.onnx 存在、且网络能访问 wasm 镜像');
     diag.det = `inputs: ${detSession.inputNames.join(', ')} | outputs: ${detSession.outputNames.join(', ')}`;
+    return getDiagText();
+  }
+
+  // 懒加载姿态模型（真正要画骨架时再加载，减轻首屏内存/流量）
+  async function loadPose() {
+    initOrtEnv();
+    const opts = { executionProviders: ['wasm'] };
+    poseSession = await withTimeout(
+      ort.InferenceSession.create('models/pose.onnx', opts), 120000,
+      '加载 pose.onnx 超时：请确认 models/pose.onnx 存在、且网络能访问 wasm 镜像');
     diag.pose = `inputs: ${poseSession.inputNames.join(', ')} | outputs: ${poseSession.outputNames.join(', ')}`;
+    return getDiagText();
+  }
+
+  const hasPose = () => !!poseSession;
+
+  async function load() {
+    await loadDetect();
+    await loadPose();
     return getDiagText();
   }
 
@@ -221,5 +240,5 @@ const Infer = (() => {
     return decodePose(out, meta);
   }
 
-  return { load, detect, pose, getDiagText };
+  return { load, loadDetect, loadPose, hasPose, detect, pose, getDiagText };
 })();
