@@ -1,0 +1,103 @@
+/* ===== 基础 ===== */
+* { box-sizing: border-box; }
+:root {
+  --bg: #0b0f14;
+  --panel: #121821;
+  --panel-2: #18202b;
+  --line: #243043;
+  --text: #e7eef7;
+  --muted: #8a9bb0;
+  --green: #28d17c;
+  --cyan: #35d0e0;
+  --yellow: #ffd23f;
+  --pink: #ff6bd6;
+  --red: #ff5470;
+  --accent: #4f8cff;
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at 70% -10%, #16233a 0%, var(--bg) 55%);
+  color: var(--text);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== 顶栏 ===== */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 22px; border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+}
+.topbar h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .3px; }
+.topbar .sub {
+  margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--muted);
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px;
+}
+.badges { display: flex; gap: 8px; }
+.badge {
+  font-size: 12px; color: var(--muted); padding: 4px 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+}
+.badge.on { color: var(--green); border-color: #1f5a3c; }
+
+/* ===== 布局 ===== */
+.layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px; padding: 18px 22px; max-width: 1400px; margin: 0 auto;
+}
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+/* ===== 舞台 ===== */
+.stage-wrap {
+  position: relative; border: 1px solid var(--line); border-radius: 16px;
+  overflow: hidden; background: #05080c; min-height: 320px;
+  display: flex; align-items: center; justify-content: center;
+}
+#stage { max-width: 100%; max-height: 72vh; display: block; }
+.hint {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 14px; pointer-events: none;
+}
+.hint.hidden { display: none; }
+.decision-banner {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 700;
+  opacity: 0; transition: opacity .18s; white-space: nowrap;
+}
+.decision-banner.show { opacity: 1; }
+.decision-banner.playing { background: rgba(255,84,112,.18); color: var(--red); border: 1px solid #6e2630; }
+.decision-banner.ok { background: rgba(40,209,124,.16); color: var(--green); border: 1px solid #1f5a3c; }
+
+/* ===== 侧栏 ===== */
+.sidebar { display: flex; flex-direction: column; gap: 14px; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn {
+  padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: transform .06s, border-color .15s, background .15s;
+}
+.btn:hover { border-color: #36507a; background: var(--panel-2); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: linear-gradient(180deg, #2b6bff, #1e57e0); border-color: #2b6bff; }
+.btn.danger { border-color: #6e2630; color: var(--red); }
+
+.panel {
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+  padding: 14px 16px;
+}
+.panel h2 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .4px; text-transform: uppercase; }
+.panel p { margin: 6px 0; font-size: 14px; }
+.panel .diag pre {
+  margin: 8px 0 6px; padding: 10px; background: #0b1119; border: 1px solid var(--line);
+  border-radius: 10px; font-size: 12px; color: #9fd7ff; white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto;
+}
+.panel.diag summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.panel small { color: var(--muted); font-size: 12px; }
+.tips p { display: flex; align-items: center; gap: 8px; color: #b8c6d8; font-size: 13px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.dot.phone { background: var(--green); }
+.dot.kpt { background: var(--cyan); }
+.dot.hand { background: var(--yellow); }
+.dot.face { background: var(--red); }
