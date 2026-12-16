@@ -48,20 +48,37 @@
     if (stage.width !== w || stage.height !== h) { stage.width = w; stage.height = h; }
   }
 
+  let poseLoading = false;
+
   async function ensureModels() {
     if (modelsReady) return true;
-    setHint('正在加载模型（首次较慢，请稍候）…');
+    setHint('正在加载检测模型（首次较慢，请稍候）…');
     try {
-      await Infer.load();
+      await Infer.loadDetect();
       $('diag').textContent = Infer.getDiagText();
       modelsReady = true;
-      setHint('模型就绪，请选择来源'); // 加载成功后不再显示"正在加载"
+      setHint('检测模型就绪，请选择来源');
       return true;
     } catch (e) {
-      $('diag').textContent = '加载失败：' + e.message +
-        '\n请先在 web_demo 目录执行：python export_onnx.py';
-      setHint('模型加载失败，请查看右侧「模型诊断」中的原因');
+      $('diag').textContent = '检测模型加载失败：' + e.message;
+      setHint('检测模型加载失败，请查看右侧「模型诊断」中的原因');
       return false;
+    }
+  }
+
+  // 姿态模型懒加载：不阻塞主流程，加载好后再画骨架
+  async function ensurePose() {
+    if (Infer.hasPose() || poseLoading) return;
+    poseLoading = true;
+    try {
+      await Infer.loadPose();
+      $('diag').textContent = Infer.getDiagText();
+      setHint(null);
+    } catch (e) {
+      $('diag').textContent = '姿态模型加载失败：' + e.message;
+      setHint('姿态模型未就绪，仅显示手机框');
+    } finally {
+      poseLoading = false;
     }
   }
 
@@ -155,6 +172,7 @@
   // 空间自适应门槛：靠近任一手腕的框用低门槛，否则用高门槛
   function spatialFilter(boxes, persons) {
     const wrists = collectWrists(persons);
+    if (!wrists.length) return boxes.filter((b) => b.score >= 0.2); // 姿态未就绪时用统一门槛
     return boxes.filter((b) => {
       const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2, bw = b.x2 - b.x1;
       const near = wrists.some((w) => dist(w, { x: cx, y: cy }) < DIST_HAND * bw);
@@ -202,7 +220,8 @@
     try {
       sizeStage(video.videoWidth, video.videoHeight);
       ctx.drawImage(video, 0, 0, stage.width, stage.height);
-      const persons = await Infer.pose(stage);
+      ensurePose();
+      const persons = Infer.hasPose() ? await Infer.pose(stage) : [];
       const raw = await Infer.detect(stage, 0.1);
       const boxes = spatialFilter(raw, persons);
       const hit = annotate(boxes, persons);
@@ -231,7 +250,8 @@
     sizeStage(imageEl.naturalWidth, imageEl.naturalHeight);
     ctx.drawImage(imageEl, 0, 0, stage.width, stage.height);
     try {
-      const persons = await Infer.pose(stage);
+      ensurePose();
+      const persons = Infer.hasPose() ? await Infer.pose(stage) : [];
       const raw = await Infer.detect(stage, 0.1);
       const boxes = spatialFilter(raw, persons);
       const hit = annotate(boxes, persons);
