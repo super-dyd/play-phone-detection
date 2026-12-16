@@ -48,18 +48,32 @@
     if (stage.width !== w || stage.height !== h) { stage.width = w; stage.height = h; }
   }
 
+  // ---- 加载进度条（检测 / 关键点 两条常驻）----
+  function updateBar(fillId, statusId, ratio, text, state) {
+    const pct = Math.max(0, Math.min(1, ratio));
+    $(fillId).style.width = (pct * 100).toFixed(0) + '%';
+    const st = $(statusId);
+    st.textContent = text;
+    st.classList.remove('ok', 'fail');
+    if (state === 'ok') st.classList.add('ok');
+    if (state === 'fail') st.classList.add('fail');
+  }
+
   let poseLoading = false;
 
   async function ensureModels() {
     if (modelsReady) return true;
-    setHint('正在加载检测模型（首次较慢，请稍候）…');
+    updateBar('detFill', 'detStatus', 0, '加载中…');
     try {
-      await Infer.loadDetect();
+      await Infer.loadDetect((r) => updateBar('detFill', 'detStatus', r, '下载中'));
+      updateBar('detFill', 'detStatus', 1, '已就绪 ✓', 'ok');
       $('diag').textContent = Infer.getDiagText();
       modelsReady = true;
-      setHint('检测模型就绪，请选择来源');
+      setHint(null);
+      ensurePose(); // 检测就绪后，自动后台加载关键点模型
       return true;
     } catch (e) {
+      updateBar('detFill', 'detStatus', 0, '失败', 'fail');
       $('diag').textContent = '检测模型加载失败：' + e.message;
       setHint('检测模型加载失败，请查看右侧「模型诊断」中的原因');
       return false;
@@ -70,13 +84,15 @@
   async function ensurePose() {
     if (Infer.hasPose() || poseLoading) return;
     poseLoading = true;
+    updateBar('poseFill', 'poseStatus', 0, '加载中…');
     try {
-      await Infer.loadPose();
+      await Infer.loadPose((r) => updateBar('poseFill', 'poseStatus', r, '下载中'));
+      updateBar('poseFill', 'poseStatus', 1, '已就绪 ✓', 'ok');
       $('diag').textContent = Infer.getDiagText();
-      setHint(null);
     } catch (e) {
+      updateBar('poseFill', 'poseStatus', 0, '失败', 'fail');
       $('diag').textContent = '姿态模型加载失败：' + e.message;
-      setHint('姿态模型未就绪，仅显示手机框');
+      setHint('关键点模型未就绪，仅显示手机框');
     } finally {
       poseLoading = false;
     }
