@@ -33,27 +33,51 @@ const Infer = (() => {
   function initOrtEnv() {
     if (!window.ort) throw new Error('onnxruntime-web 未加载（检查网络/CDN）');
     ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = 'https://registry.npmmirror.com/onnxruntime-web/1.19.2/files/dist/';
+    ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
   }
 
   // 只加载检测模型（首屏用，体积更小、手机更容易加载成功）
-  async function loadDetect() {
+  // 带下载进度的模型拉取（拿 ArrayBuffer，交给 ORT 创建 session）
+  async function fetchModel(url, onProgress) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`${url} 加载失败：HTTP ${resp.status}`);
+    const total = Number(resp.headers.get('content-length')) || 0;
+    if (!resp.body || !resp.body.getReader) {
+      const buf = await resp.arrayBuffer();
+      if (onProgress) onProgress(1);
+      return buf;
+    }
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      if (onProgress) onProgress(total ? received / total : 0);
+    }
+    const all = new Uint8Array(received);
+    let off = 0;
+    for (const c of chunks) { all.set(c, off); off += c.length; }
+    return all.buffer;
+  }
+
+  async function loadDetect(onProgress) {
     initOrtEnv();
     const opts = { executionProviders: ['wasm'] };
-    detSession = await withTimeout(
-      ort.InferenceSession.create('models/phone.onnx', opts), 120000,
-      '加载 phone.onnx 超时：请确认 models/phone.onnx 存在、且网络能访问 wasm 镜像');
+    const buf = await fetchModel('models/phone.onnx', onProgress);
+    detSession = await ort.InferenceSession.create(buf, opts);
     diag.det = `inputs: ${detSession.inputNames.join(', ')} | outputs: ${detSession.outputNames.join(', ')}`;
     return getDiagText();
   }
 
   // 懒加载姿态模型（真正要画骨架时再加载，减轻首屏内存/流量）
-  async function loadPose() {
+  async function loadPose(onProgress) {
     initOrtEnv();
     const opts = { executionProviders: ['wasm'] };
-    poseSession = await withTimeout(
-      ort.InferenceSession.create('models/pose.onnx', opts), 120000,
-      '加载 pose.onnx 超时：请确认 models/pose.onnx 存在、且网络能访问 wasm 镜像');
+    const buf = await fetchModel('models/pose.onnx', onProgress);
+    poseSession = await ort.InferenceSession.create(buf, opts);
     diag.pose = `inputs: ${poseSession.inputNames.join(', ')} | outputs: ${poseSession.outputNames.join(', ')}`;
     return getDiagText();
   }
@@ -185,13 +209,13 @@ const Infer = (() => {
     return keep;
   }
 
-  async function detect(source) {
+  async function detect(source, minConf = 0.1) {
     if (!detSession) throw new Error('检测模型未加载');
     const meta = letterbox(source, DETECT_IMGSZ);
     const feeds = {};
     feeds[detSession.inputNames[0]] = new ort.Tensor('float32', meta.data, [1, 3, DETECT_IMGSZ, DETECT_IMGSZ]);
     const out = await detSession.run(feeds);
-    return decodeDetect(out, meta);
+    return decodeDetect(out, meta, minConf);
   }
 
   // —— 姿态后处理：标准输出 [1,56,N] / [1,N,56]（4框 + 1置信 + 17×3）——
