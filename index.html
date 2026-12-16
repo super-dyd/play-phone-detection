@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>玩手机检测 · 纯前端 Demo</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>玩手机检测 <span class="sub">纯前端 · 浏览器实时推理</span></h1>
+    <div class="badges" id="envBadges"></div>
+  </header>
+
+  <main class="layout">
+    <!-- 画布舞台：所有源（图片/视频/摄像头）都先画到这里，标注再叠加到同一画布上 -->
+    <section class="stage-wrap">
+      <canvas id="stage"></canvas>
+      <div class="hint" id="hint">选择「上传图片 / 上传视频 / 摄像头」开始</div>
+      <div class="decision-banner" id="banner"></div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="controls">
+        <button id="btnImage" class="btn">上传图片</button>
+        <button id="btnVideo" class="btn">上传视频</button>
+        <button id="btnCamera" class="btn primary">调用摄像头</button>
+        <button id="btnStop" class="btn danger" disabled>停止</button>
+      </div>
+      <input type="file" id="fileImage" accept="image/*" hidden />
+      <input type="file" id="fileVideo" accept="video/*" hidden />
+
+      <div class="panel">
+        <h2>实时状态</h2>
+        <p id="statPhone">手机数量：—</p>
+        <p id="statFps">FPS：—</p>
+        <p id="statRatio">窗口命中率：—</p>
+        <p id="statDecision">判定：—</p>
+      </div>
+
+      <details class="panel diag">
+        <summary>模型诊断（输出形状）</summary>
+        <pre id="diag">尚未加载模型</pre>
+        <small>若框或关键点位置不准，把这里的 shape 发我，据此校准后处理。</small>
+      </details>
+
+      <div class="panel tips">
+        <h2>调试配色</h2>
+        <p><i class="dot phone"></i> 绿框：检测到的手机 + 置信度</p>
+        <p><i class="dot kpt"></i> 青点/骨架：人体关键点</p>
+        <p><i class="dot hand"></i> 黄线：手腕 → 手机中心（手持）</p>
+        <p><i class="dot face"></i> 红线：鼻子 → 手机中心（凑脸看）</p>
+      </div>
+    </aside>
+  </main>
+
+  <video id="video" playsinline muted hidden></video>
+  <img id="image" hidden />
+
+  <!-- onnxruntime-web：浏览器端推理引擎 -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
+  <script src="js/infer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
