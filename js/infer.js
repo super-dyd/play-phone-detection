@@ -23,13 +23,25 @@ const Infer = (() => {
 
   const diag = { det: '未加载', pose: '未加载', detDims: '', poseDims: '' };
 
+  function withTimeout(promise, ms, msg) {
+    return Promise.race([
+      promise,
+      new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms)),
+    ]);
+  }
+
   async function load() {
     if (!window.ort) throw new Error('onnxruntime-web 未加载（检查网络/CDN）');
     ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
+    // 用国内更易访问的 npmmirror 镜像（原 jsdelivr 在国内常超时）
+    ort.env.wasm.wasmPaths = 'https://registry.npmmirror.com/onnxruntime-web/1.19.2/files/dist/';
     const opts = { executionProviders: ['wasm'] };
-    detSession = await ort.InferenceSession.create('models/phone.onnx', opts);
-    poseSession = await ort.InferenceSession.create('models/pose.onnx', opts);
+    detSession = await withTimeout(
+      ort.InferenceSession.create('models/phone.onnx', opts), 45000,
+      '加载 phone.onnx 超时：请确认 models/phone.onnx 存在、且网络能访问 wasm 镜像');
+    poseSession = await withTimeout(
+      ort.InferenceSession.create('models/pose.onnx', opts), 45000,
+      '加载 pose.onnx 超时：请确认 models/pose.onnx 存在、且网络能访问 wasm 镜像');
     diag.det = `inputs: ${detSession.inputNames.join(', ')} | outputs: ${detSession.outputNames.join(', ')}`;
     diag.pose = `inputs: ${poseSession.inputNames.join(', ')} | outputs: ${poseSession.outputNames.join(', ')}`;
     return getDiagText();
