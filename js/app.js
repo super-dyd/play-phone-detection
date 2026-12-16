@@ -55,11 +55,12 @@
       await Infer.load();
       $('diag').textContent = Infer.getDiagText();
       modelsReady = true;
+      setHint('模型就绪，请选择来源'); // 加载成功后不再显示"正在加载"
       return true;
     } catch (e) {
       $('diag').textContent = '加载失败：' + e.message +
         '\n请先在 web_demo 目录执行：python export_onnx.py';
-      setHint('模型加载失败：请先导出 models/phone.onnx 与 models/pose.onnx');
+      setHint('模型加载失败，请查看右侧「模型诊断」中的原因');
       return false;
     }
   }
@@ -261,7 +262,7 @@
 
   $('fileImage').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    if (!(await ensureModels())) return;
+    if (!(await ensureModels())) { setHint('模型未就绪，无法处理；请看右侧诊断'); return; }
     stopAll();
     mode = 'image';
     $('btnStop').disabled = false;
@@ -271,7 +272,7 @@
 
   $('fileVideo').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    if (!(await ensureModels())) return;
+    if (!(await ensureModels())) { setHint('模型未就绪，无法处理；请看右侧诊断'); return; }
     stopAll();
     mode = 'video';
     hist = [];
@@ -286,7 +287,7 @@
   };
 
   $('btnCamera').onclick = async () => {
-    if (!(await ensureModels())) return;
+    if (!(await ensureModels())) { setHint('模型未就绪，无法处理；请看右侧诊断'); return; }
     stopAll();
     try {
       stream = await navigator.mediaDevices.getUserMedia({
